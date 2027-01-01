@@ -58,6 +58,8 @@ export default async function handler(req, res) {
       });
       const data = await getJson(`https://itunes.apple.com/search?${params}`);
       items = data.results.map(type === 'album' ? fromAlbum : fromSearchSong);
+      // Los discos van del más viejo al más nuevo
+      if (type === 'album') items.sort((a, b) => a.release_date.localeCompare(b.release_date));
     }
     res.status(200).json(items);
   } catch (error) {
