@@ -33,6 +33,23 @@ const HITS = [
 const plain = (text) =>
   text.normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase();
 
+// Cuántas letras hay que cambiar para que lo buscado aparezca dentro del título
+function distance(query, title) {
+  let prev = Array(title.length + 1).fill(0);
+  for (let i = 1; i <= query.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= title.length; j++) {
+      const cost = query[i - 1] === title[j - 1] ? 0 : 1;
+      row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost);
+    }
+    prev = row;
+  }
+  return Math.min(...prev);
+}
+
+// Errores que se perdonan según el largo de lo buscado
+const tolerance = (text) => (text.length <= 3 ? 0 : text.length <= 6 ? 1 : text.length <= 12 ? 2 : 3);
+
 // Busca un tema dentro de varios discos, consultando de a 10 para no pedir respuestas enormes
 async function findInAlbums(albumIds, title) {
   const groups = [];
@@ -42,10 +59,19 @@ async function findInAlbums(albumIds, title) {
     getJson(`https://itunes.apple.com/lookup?id=${group.join(',')}&country=${STORE}&entity=song&limit=200`)
   ));
 
-  return answers
+  const query = plain(title).trim();
+  const tracks = answers
     .flatMap((data) => data.results)
-    .filter((r) => r.wrapperType === 'track' && plain(r.trackName).includes(plain(title)))
-    .map((r) => ({ albumId: r.collectionId, trackId: r.trackId, name: r.trackName }));
+    .filter((r) => r.wrapperType === 'track')
+    .map((r) => ({ r, errors: distance(query, plain(r.trackName)) }));
+
+  // Solo las coincidencias más parecidas: si hay exactas, no se muestran las aproximadas
+  const best = Math.min(...tracks.map((t) => t.errors));
+  if (best > tolerance(query)) return [];
+
+  return tracks
+    .filter((t) => t.errors === best)
+    .map(({ r }) => ({ albumId: r.collectionId, trackId: r.trackId, name: r.trackName }));
 }
 
 async function getJson(url) {
