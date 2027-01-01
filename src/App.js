@@ -1,78 +1,110 @@
 import './App.css';
 import axios from 'axios';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import SearchBar from './components/SearchBar';
-import Cards from './components/Cards';
-import SearchBar2 from './components/SearchBar2';
-import HomeTracks from './components/HomeTracks';
-import loading from './loading.gif';
+import MusicGrid from './components/MusicGrid';
 
 function App() {
-  const [tracks, setTracks] = useState([]);
-  const [searchResult, setSearchResult] = useState([]);
-  const [searchResult2, setSearchResult2] = useState([]);
+  const [home, setHome] = useState([]);
+  const [results, setResults] = useState(null); // { title, type, items }
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [current, setCurrent] = useState(null);
+  const audioRef = useRef(null);
 
-  const handleResult = (res) => {
-    setSearchResult(res);
-    setSearchResult2([]);
+  const stop = () => {
+    audioRef.current?.pause();
+    setCurrent(null);
   };
 
-  const handleResult2 = (res) => {
-    setSearchResult2(res);
-    setSearchResult([]);
-  };
-
-  const getTracks = useCallback(async () => {
+  const request = useCallback(async (params) => {
+    setLoading(true);
+    setError('');
     try {
-      const { data } = await axios.get('/api/music', { params: { type: 'top' } });
-      setTracks(data);
-      setError('');
+      const { data } = await axios.get('/api/music', { params });
+      return data;
     } catch (err) {
       console.error(err.response?.data || err.message);
-      setError('No se pudieron cargar las canciones');
+      setError('Something went wrong. Please try again.');
+      return null;
+    } finally {
+      setLoading(false);
     }
   }, []);
 
+  const loadHome = useCallback(async () => {
+    const data = await request({ type: 'top' });
+    if (data) setHome(data);
+  }, [request]);
+
   useEffect(() => {
-    getTracks();
-  }, [getTracks]);
+    loadHome();
+  }, [loadHome]);
 
-  if (!error && tracks.length === 0) {
-    return (
-      <div className="list">
-        <div className="image-cont">
-          <img src={loading} alt="Cargando" />
-        </div>
-      </div>
-    );
-  }
+  const search = async (type, q) => {
+    stop();
+    const data = await request({ type, q });
+    if (data) setResults({ type, items: data, title: `Results for “${q}”` });
+  };
 
-  const hasResults = searchResult.length > 0 || searchResult2.length > 0;
+  const goHome = () => {
+    stop();
+    setError('');
+    setResults(null);
+  };
+
+  const toggle = (track) => {
+    const audio = audioRef.current;
+    if (current?.id === track.id) return stop();
+    audio.src = track.preview;
+    audio.play().catch(() => setCurrent(null));
+    setCurrent(track);
+  };
+
+  const isAlbum = results?.type === 'album';
+  const items = results ? results.items : home;
 
   return (
-    <div>
-      <div className="container">
-        <SearchBar
-          onSearchResults={handleResult}
-        />
-        <SearchBar2
-          onSearchResults2={handleResult2}
-        />
-      </div>
+    <div className="app">
+      <header className="header">
+        <button className="logo" onClick={goHome}>♫ React<span>Music</span></button>
+        <SearchBar onSearch={search} />
+      </header>
 
-      {error && <p>{error}</p>}
+      <main>
+        <div className="section-head">
+          <h1>{results ? results.title : 'Arielito’s Pop Picks'}</h1>
+          {results ? (
+            <button className="pill" onClick={goHome}>← Back</button>
+          ) : (
+            <button className="pill" onClick={() => { stop(); loadHome(); }}>↻ Shuffle</button>
+          )}
+        </div>
 
-      {hasResults ? (
-        <Cards
-          searchResult={searchResult}
-          setSearchResult={setSearchResult}
-          searchResult2={searchResult2}
-          setSearchResult2={setSearchResult2}
-          getTracks={getTracks}
-        />
-      ) : (
-        <HomeTracks tracks={tracks} />
+        {error && <p className="message">{error}</p>}
+
+        {loading ? (
+          <div className="grid">
+            {Array.from({ length: 10 }, (_, i) => <div className="skeleton" key={i} />)}
+          </div>
+        ) : items.length === 0 ? (
+          !error && <p className="message">No results found.</p>
+        ) : (
+          <MusicGrid items={items} isAlbum={isAlbum} currentId={current?.id} onToggle={toggle} />
+        )}
+      </main>
+
+      <audio ref={audioRef} onEnded={() => setCurrent(null)} />
+
+      {current && (
+        <div className="player">
+          <img src={current.album.images[0].url} alt="" />
+          <div className="player-text">
+            <strong>{current.name}</strong>
+            <span>{current.artists[0].name}</span>
+          </div>
+          <button className="player-stop" onClick={stop} aria-label="Stop">❚❚</button>
+        </div>
       )}
     </div>
   );

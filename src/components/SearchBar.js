@@ -1,36 +1,44 @@
 import { useState } from 'react';
-import axios from 'axios';
-import Swal from 'sweetalert2';
 
-function SearchBar({ onSearchResults }) {
+const modes = [
+  { type: 'song', label: 'Songs', placeholder: 'Search songs…' },
+  { type: 'album', label: 'Artists', placeholder: 'Search an artist’s albums…' },
+];
+
+function SearchBar({ onSearch }) {
+  const [mode, setMode] = useState(modes[0]);
   const [input, setInput] = useState('');
 
-  const handleSearch = async (event) => {
-    event.preventDefault();
-    if (!input.trim()) return;
-
-    try {
-      const { data } = await axios.get('/api/music', { params: { type: 'song', q: input } });
-      onSearchResults(data);
-      if (data.length === 0) Swal.fire({ icon: 'info', title: 'No Results Found' });
-      setInput('');
-    } catch (error) {
-      console.error(error);
-      Swal.fire({ icon: 'error', title: 'Search failed' });
-    }
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const q = input.trim();
+    if (q) onSearch(mode.type, q);
   };
 
   return (
-    <form className='input-container' onSubmit={handleSearch}>
-      <input
-        className='input'
-        type="text"
-        placeholder="Search songs..."
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-      />
-      <button className='button' type="submit">Search</button>
-    </form>
+    <div className="search">
+      <div className="tabs">
+        {modes.map((m) => (
+          <button
+            key={m.type}
+            type="button"
+            className={m.type === mode.type ? 'tab active' : 'tab'}
+            onClick={() => setMode(m)}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <form className="search-form" onSubmit={handleSubmit}>
+        <input
+          type="search"
+          value={input}
+          placeholder={mode.placeholder}
+          onChange={(e) => setInput(e.target.value)}
+        />
+        <button type="submit">Search</button>
+      </form>
+    </div>
   );
 }
 
