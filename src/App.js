@@ -102,4 +102,19 @@ function App() {
 
       {hasResults ? (
         <Cards
-          searchResu
+          searchResult={searchResult}
+          setSearchResult={setSearchResult}
+          searchResult2={searchResult2}
+          setSearchResult2={setSearchResult2}
+          setTracks={setTracks}
+          getTracks={getTracks}
+          tracks={tracks}
+        />
+      ) : (
+        <HomeTracks tracks={tracks} />
+      )}
+    </div>
+  );
+}
+
+export default App;

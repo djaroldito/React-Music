@@ -45,25 +45,8 @@ function SearchBar({ token, onSearchResults, setTracks }) {
 
     if (searchResult.length === 0) {
       noResults()
-      // No se encontraron resultados, puedes manejar esto de acuerdo a tus necesidades
-      const response = await axios.get('https://api.spotify.com/v1/recommendations', {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      params: {
-        limit: 10, // Limitamos a 10 canciones
-        seed_genres: 'pop', // Género de las recomendaciones
-      },
-    })
-    //console.log(response)
-    
-      onSearchResults(response.data.tracks)
-
-      //onSearchResults('')
     } else {
-      // Se encontraron resultados, actualiza el estado
       onSearchResults(searchResult);
-     
     }
 
 
