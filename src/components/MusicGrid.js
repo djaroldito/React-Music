@@ -1,4 +1,4 @@
-function MusicGrid({ items, isAlbum, currentId, onToggle }) {
+function MusicGrid({ items, isAlbum, currentId, onToggle, onOpen }) {
   return (
     <div className="grid">
       {items.map((item) => {
@@ -9,7 +9,16 @@ function MusicGrid({ items, isAlbum, currentId, onToggle }) {
           : item.artists.map((a) => a.name).join(', ');
 
         return (
-          <article className={playing ? 'card playing' : 'card'} key={item.id}>
+          <article
+            className={playing ? 'card playing' : isAlbum ? 'card album' : 'card'}
+            key={item.id}
+            {...(isAlbum && {
+              role: 'button',
+              tabIndex: 0,
+              onClick: () => onOpen(item),
+              onKeyDown: (e) => e.key === 'Enter' && onOpen(item),
+            })}
+          >
             <div className="cover">
               <img src={cover} alt={item.name} loading="lazy" />
               {!isAlbum && item.preview && (

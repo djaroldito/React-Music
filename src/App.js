@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import SearchBar from './components/SearchBar';
 import MusicGrid from './components/MusicGrid';
+import AlbumView from './components/AlbumView';
 
 function App() {
   const [home, setHome] = useState([]);
@@ -10,6 +11,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [current, setCurrent] = useState(null);
+  const [album, setAlbum] = useState(null); // { info, tracks }
   const audioRef = useRef(null);
 
   const stop = () => {
@@ -41,14 +43,36 @@ function App() {
     loadHome();
   }, [loadHome]);
 
+  // El botón "atrás" del celular cierra el disco en vez de salir de la app
+  useEffect(() => {
+    const close = () => {
+      audioRef.current?.pause();
+      setCurrent(null);
+      setAlbum(null);
+    };
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
+  }, []);
+
+  const openAlbum = async (info) => {
+    stop();
+    const tracks = await request({ type: 'tracks', id: info.id });
+    if (!tracks) return;
+    setAlbum({ info, tracks });
+    window.history.pushState({ album: info.id }, '');
+    window.scrollTo(0, 0);
+  };
+
   const search = async (type, q) => {
     stop();
+    setAlbum(null);
     const data = await request({ type, q });
     if (data) setResults({ type, items: data, title: `Results for “${q}”` });
   };
 
   const goHome = () => {
     stop();
+    setAlbum(null);
     setError('');
     setResults(null);
   };
@@ -73,8 +97,10 @@ function App() {
 
       <main>
         <div className="section-head">
-          <h1>{results ? results.title : 'Arielito’s Pop Picks'}</h1>
-          {results ? (
+          <h1>{album ? 'Album' : results ? results.title : 'Arielito’s Pop Picks'}</h1>
+          {album ? (
+            <button className="pill" onClick={() => window.history.back()}>← Back</button>
+          ) : results ? (
             <button className="pill" onClick={goHome}>← Back</button>
           ) : (
             <button className="pill" onClick={() => { stop(); loadHome(); }}>↻ Shuffle</button>
@@ -87,10 +113,12 @@ function App() {
           <div className="grid">
             {Array.from({ length: 10 }, (_, i) => <div className="skeleton" key={i} />)}
           </div>
+        ) : album ? (
+          <AlbumView album={album.info} tracks={album.tracks} currentId={current?.id} onToggle={toggle} />
         ) : items.length === 0 ? (
           !error && <p className="message">No results found.</p>
         ) : (
-          <MusicGrid items={items} isAlbum={isAlbum} currentId={current?.id} onToggle={toggle} />
+          <MusicGrid items={items} isAlbum={isAlbum} currentId={current?.id} onToggle={toggle} onOpen={openAlbum} />
         )}
       </main>
 

@@ -36,7 +36,7 @@ async function getJson(url) {
 }
 
 export default async function handler(req, res) {
-  const { type = 'top', q = '' } = req.query;
+  const { type = 'top', q = '', id = '' } = req.query;
 
   try {
     let items;
@@ -47,6 +47,13 @@ export default async function handler(req, res) {
         .sort(() => Math.random() - 0.5)
         .slice(0, 10)
         .map(fromChart);
+    } else if (type === 'tracks') {
+      const params = new URLSearchParams({ id, country: STORE, entity: 'song', limit: '200' });
+      const data = await getJson(`https://itunes.apple.com/lookup?${params}`);
+      items = data.results
+        .filter((r) => r.wrapperType === 'track' && r.kind === 'song')
+        .sort((a, b) => a.discNumber - b.discNumber || a.trackNumber - b.trackNumber)
+        .map(fromSearchSong);
     } else {
       const params = new URLSearchParams({
         term: q,
