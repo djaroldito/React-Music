@@ -1,5 +1,6 @@
 export default async function handler(req, res) {
-  const { SPOTIFY_ID, SPOTIFY_SECRET } = process.env;
+  const SPOTIFY_ID = process.env.SPOTIFY_ID || process.env.CLIENT_ID;
+  const { SPOTIFY_SECRET } = process.env;
   const basic = Buffer.from(`${SPOTIFY_ID}:${SPOTIFY_SECRET}`).toString('base64');
 
   const response = await fetch('https://accounts.spotify.com/api/token', {
