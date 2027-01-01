@@ -77,7 +77,9 @@ function App() {
     setAlbum(null);
     setFound(null);
     const data = await request({ type, q });
-    if (data) setResults({ type, items: data, title: `Results for “${q}”` });
+    if (data) {
+      setResults({ type, items: data.items, title: `Results for “${data.corrected || q}”`, typed: data.corrected && q });
+    }
   };
 
   const goHome = () => {
@@ -124,6 +126,7 @@ function App() {
         </div>
 
         {error && <p className="message">{error}</p>}
+        {!album && results?.typed && <p className="note">No exact match for “{results.typed}”.</p>}
 
         {isAlbum && !album && results.items.length > 0 && (
           <FindSong key={results.title} found={found} onFind={findSong} onClear={() => setFound(null)} />

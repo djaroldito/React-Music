@@ -34,8 +34,9 @@ const plain = (text) =>
   text.normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase();
 
 // Cuántas letras hay que cambiar para que lo buscado aparezca dentro del título
-function distance(query, title) {
-  let prev = Array(title.length + 1).fill(0);
+function distance(query, title, whole = false) {
+  // whole: compara los dos textos completos; si no, busca lo escrito dentro del título
+  let prev = Array.from({ length: title.length + 1 }, (_, j) => (whole ? j : 0));
   for (let i = 1; i <= query.length; i++) {
     const row = [i];
     for (let j = 1; j <= title.length; j++) {
@@ -44,7 +45,7 @@ function distance(query, title) {
     }
     prev = row;
   }
-  return Math.min(...prev);
+  return whole ? prev[title.length] : Math.min(...prev);
 }
 
 // Errores que se perdonan según el largo de lo buscado
@@ -80,6 +81,75 @@ async function getJson(url) {
   return response.json();
 }
 
+async function searchApple(type, term) {
+  const isAlbum = type === 'album';
+  const params = new URLSearchParams({
+    term,
+    country: STORE,
+    media: 'music',
+    entity: isAlbum ? 'album' : 'song',
+    attribute: isAlbum ? 'artistTerm' : 'songTerm',
+    limit: isAlbum ? '50' : '20',
+  });
+  const data = await getJson(`https://itunes.apple.com/search?${params}`);
+  const found = data.results.map((r) => ({
+    text: isAlbum ? r.artistName : r.trackName,
+    item: isAlbum ? fromAlbum(r) : fromSearchSong(r),
+  }));
+  // Los discos van del más viejo al más nuevo
+  if (isAlbum) found.sort((a, b) => a.item.release_date.localeCompare(b.item.release_date));
+  return found;
+}
+
+// Adivina qué se quiso escribir, comparando con artistas o temas conocidos de Deezer
+async function suggest(type, q) {
+  const isAlbum = type === 'album';
+  const query = plain(q);
+  // En artistas también se busca por las 3 primeras letras ("emimen" no trae a Eminem, "emi" sí)
+  const terms = isAlbum && q.length > 3 ? [q, q.slice(0, 3)] : [q];
+
+  const answers = await Promise.all(terms.map((term) =>
+    getJson(`https://api.deezer.com/search/${isAlbum ? 'artist' : 'track'}?limit=100&q=${encodeURIComponent(term)}`)
+  ));
+
+  let best = null;
+  for (const c of answers.flatMap((a) => a.data || [])) {
+    const name = isAlbum ? c.name : c.title_short;
+    const errors = distance(query, plain(name), true);
+    // Al comparar nombres completos, 5 o 6 letras admiten 2 errores ("emimen")
+    if (errors > tolerance(query) + (query.length === 5 || query.length === 6 ? 1 : 0)) continue;
+    // A igual parecido gana el más popular
+    const popularity = isAlbum ? Math.log10((c.nb_fan || 0) + 1) / 3 : (c.rank || 0) / 1e6;
+    const score = errors - popularity;
+    if (!best || score < best.score) best = { name, score };
+  }
+  return best?.name;
+}
+
+async function search(type, q) {
+  const query = plain(q.trim());
+  let found = await searchApple(type, q);
+  let corrected = null;
+
+  // Solo se corrige si Apple no devolvió nada que contenga lo escrito
+  if (!found.some((f) => plain(f.text).includes(query))) {
+    try {
+      const name = await suggest(type, q.trim());
+      if (name && plain(name) !== query) {
+        const retry = await searchApple(type, name);
+        if (retry.length) {
+          found = retry;
+          corrected = name;
+        }
+      }
+    } catch (error) {
+      console.error(error); // sin corrección, quedan los resultados originales
+    }
+  }
+
+  return { items: found.map((f) => f.item), corrected };
+}
+
 export default async function handler(req, res) {
   const { type = 'top', q = '', id = '', ids = '' } = req.query;
 
@@ -100,18 +170,8 @@ export default async function handler(req, res) {
         .sort((a, b) => a.discNumber - b.discNumber || a.trackNumber - b.trackNumber)
         .map(fromSearchSong);
     } else {
-      const params = new URLSearchParams({
-        term: q,
-        country: STORE,
-        media: 'music',
-        entity: type === 'album' ? 'album' : 'song',
-        attribute: type === 'album' ? 'artistTerm' : 'songTerm',
-        limit: type === 'album' ? '50' : '20',
-      });
-      const data = await getJson(`https://itunes.apple.com/search?${params}`);
-      items = data.results.map(type === 'album' ? fromAlbum : fromSearchSong);
-      // Los discos van del más viejo al más nuevo
-      if (type === 'album') items.sort((a, b) => a.release_date.localeCompare(b.release_date));
+      res.status(200).json(await search(type, q));
+      return;
     }
     res.status(200).json(items);
   } catch (error) {
