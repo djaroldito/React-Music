@@ -1,74 +1,36 @@
-import React, { useEffect, useState } from 'react';
+import { useState } from 'react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 
-
-function SearchBar({ token, onSearchResults, setTracks }) {
-
-  const reset = ()=>{
-    onSearchResults([])
-    setTracks([])
-      }
-  
+function SearchBar({ onSearchResults }) {
   const [input, setInput] = useState('');
- 
-  const handleChange = (e) => {
-    setInput(e.target.value);
-  };
-
-  function noResults() {
-    Swal.fire({
-      icon: 'info',
-      title: 'No Results Found',
-      // text: 'No se encontraron resultados.',
-    });
-  }
 
   const handleSearch = async (event) => {
     event.preventDefault();
+    if (!input.trim()) return;
 
-    reset()
-    const response = await axios.get('https://api.spotify.com/v1/search',
-      {
-        headers: {
-          Authorization: `Bearer ${token}`
-        },
-        params: {
-          q: `track:${input}`,
-          type: 'track'
-        }
-      }
-    );
-    const data = await response.data
-    const searchResult = data.tracks.items
-    //onSearchResults(searchResult)
-
-    if (searchResult.length === 0) {
-      noResults()
-    } else {
-      onSearchResults(searchResult);
+    try {
+      const { data } = await axios.get('/api/music', { params: { type: 'song', q: input } });
+      onSearchResults(data);
+      if (data.length === 0) Swal.fire({ icon: 'info', title: 'No Results Found' });
+      setInput('');
+    } catch (error) {
+      console.error(error);
+      Swal.fire({ icon: 'error', title: 'Search failed' });
     }
-
-
-
-    setInput('')
-    
-    
   };
 
   return (
-   
     <form className='input-container' onSubmit={handleSearch}>
-      <input className='input'
+      <input
+        className='input'
         type="text"
         placeholder="Search songs..."
         value={input}
-        onChange={handleChange}
+        onChange={(e) => setInput(e.target.value)}
       />
       <button className='button' type="submit">Search</button>
     </form>
-    
-    
   );
 }
 

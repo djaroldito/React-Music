@@ -1,8 +1,4 @@
-
-import React, { useEffect, useState, useRef } from 'react'
-import axios from 'axios';
 import '../App.css'
-import loading from '../loading.gif'
 import Slider from 'react-slick';
 import 'slick-carousel/slick/slick.css';
 import 'slick-carousel/slick/slick-theme.css';
@@ -77,6 +73,7 @@ const HomeTracks = ({ tracks }) => {
           <h3>{cut(el.name)}</h3>
           <img className="image" src={el.album.images[0].url} alt='alb' />
           <p>{artist(el.artists)}</p>
+          {el.preview && <audio controls preload='none' src={el.preview} style={{ width: '100%' }} />}
             
           </div>  
         ))}

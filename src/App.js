@@ -8,7 +8,6 @@ import HomeTracks from './components/HomeTracks';
 import loading from './loading.gif';
 
 function App() {
-  const [token, setToken] = useState(null);
   const [tracks, setTracks] = useState([]);
   const [searchResult, setSearchResult] = useState([]);
   const [searchResult2, setSearchResult2] = useState([]);
@@ -24,52 +23,22 @@ function App() {
     setSearchResult([]);
   };
 
-  // Pide el token y lo renueva antes de que venza
-  useEffect(() => {
-    let timer;
-    let cancelled = false;
-
-    const getToken = async () => {
-      try {
-        const { data } = await axios.get('/api/token');
-        if (cancelled) return;
-        setToken(data.access_token);
-        timer = setTimeout(getToken, (data.expires_in - 60) * 1000);
-      } catch (err) {
-        console.error(err.response?.data || err.message);
-        if (!cancelled) setError('No se pudo obtener el token de Spotify');
-      }
-    };
-
-    getToken();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, []);
-
   const getTracks = useCallback(async () => {
-    if (!token) return;
     try {
-      const { data } = await axios.get('https://api.spotify.com/v1/search', {
-        headers: { Authorization: `Bearer ${token}` },
-        params: { q: 'genre:pop', type: 'track', limit: 10 },
-      });
-      setTracks(data.tracks.items);
+      const { data } = await axios.get('/api/music', { params: { type: 'top' } });
+      setTracks(data);
       setError('');
     } catch (err) {
-      console.error(err.response?.status, err.response?.data);
-      setError(`Error de Spotify (${err.response?.status || 'sin conexión'})`);
+      console.error(err.response?.data || err.message);
+      setError('No se pudieron cargar las canciones');
     }
-  }, [token]);
+  }, []);
 
   useEffect(() => {
     getTracks();
   }, [getTracks]);
 
-  if (error && !token) return <p>{error}</p>;
-
-  if (!token) {
+  if (!error && tracks.length === 0) {
     return (
       <div className="list">
         <div className="image-cont">
@@ -86,15 +55,9 @@ function App() {
       <div className="container">
         <SearchBar
           onSearchResults={handleResult}
-          tracks={tracks}
-          setTracks={setTracks}
-          token={token}
         />
         <SearchBar2
           onSearchResults2={handleResult2}
-          tracks={tracks}
-          setTracks={setTracks}
-          token={token}
         />
       </div>
 
@@ -106,9 +69,7 @@ function App() {
           setSearchResult={setSearchResult}
           searchResult2={searchResult2}
           setSearchResult2={setSearchResult2}
-          setTracks={setTracks}
           getTracks={getTracks}
-          tracks={tracks}
         />
       ) : (
         <HomeTracks tracks={tracks} />

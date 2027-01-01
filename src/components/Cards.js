@@ -1,10 +1,8 @@
-import {React, useRef} from 'react'
 import Slider from 'react-slick';
 import 'slick-carousel/slick/slick.css';
 import 'slick-carousel/slick/slick-theme.css';
-import loading from '../loading.gif'
 
-const Cards = ({searchResult, searchResult2, setSearchResult, setSearchResult2, setTracks, getTracks, tracks}) => {
+const Cards = ({searchResult, searchResult2, setSearchResult, setSearchResult2, getTracks}) => {
  const ord = (arg)=> {
   arg.sort((a, b) => {
     return new Date(a.release_date) - new Date(b.release_date);
@@ -22,7 +20,6 @@ const Cards = ({searchResult, searchResult2, setSearchResult, setSearchResult2, 
     setSearchResult([])
     setSearchResult2([])
     getTracks()
-    setTracks([])
    
   }
 
@@ -101,7 +98,7 @@ const settings = {
         {searchResult2?.map((albums) => (
           <div className='carousel-item1' key={albums.id}>
           <h3>{albums.name}</h3>
-          <img className='image' src={albums.images[0].url} alt={albums.images} />
+          <img className='image' src={albums.images[0].url} alt={albums.name} />
           <p> Realese Date: {albums.release_date}</p>
           </div>
         ))}
@@ -112,6 +109,7 @@ const settings = {
           {/* <h3>{track.artists[0].name}</h3> */}
           <img className='image' src={track.album.images[0].url} alt={track.album.name} />
           <p>Album: {track.album.name}</p>
+          {track.preview && <audio controls preload='none' src={track.preview} style={{ width: '100%' }} />}
           </div>
         
         
