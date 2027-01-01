@@ -67,7 +67,7 @@ function App() {
   return (
     <div className="app">
       <header className="header">
-        <button className="logo" onClick={goHome}>♫ React<span>Music</span></button>
+        <button className="logo" onClick={goHome}>♫ Ariel Monti <span>Music Again</span></button>
         <SearchBar onSearch={search} />
       </header>
 
