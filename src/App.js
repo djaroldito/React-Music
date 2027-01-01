@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import SearchBar from './components/SearchBar';
 import MusicGrid from './components/MusicGrid';
 import AlbumView from './components/AlbumView';
+import FindSong from './components/FindSong';
 
 function App() {
   const [home, setHome] = useState([]);
@@ -12,6 +13,7 @@ function App() {
   const [error, setError] = useState('');
   const [current, setCurrent] = useState(null);
   const [album, setAlbum] = useState(null); // { info, tracks }
+  const [found, setFound] = useState(null); // { q, matches }
   const audioRef = useRef(null);
 
   const stop = () => {
@@ -63,9 +65,17 @@ function App() {
     window.scrollTo(0, 0);
   };
 
+  const findSong = async (q) => {
+    stop();
+    const ids = results.items.map((a) => a.id).join(',');
+    const matches = await request({ type: 'find', ids, q });
+    if (matches) setFound({ q, matches });
+  };
+
   const search = async (type, q) => {
     stop();
     setAlbum(null);
+    setFound(null);
     const data = await request({ type, q });
     if (data) setResults({ type, items: data, title: `Results for “${q}”` });
   };
@@ -73,6 +83,7 @@ function App() {
   const goHome = () => {
     stop();
     setAlbum(null);
+    setFound(null);
     setError('');
     setResults(null);
   };
@@ -86,7 +97,12 @@ function App() {
   };
 
   const isAlbum = results?.type === 'album';
-  const items = results ? results.items : home;
+  let items = results ? results.items : home;
+  // Los discos que tienen el tema buscado van primero
+  if (isAlbum && found?.matches.length) {
+    const has = (a) => (found.matches.some((m) => m.albumId === a.id) ? 0 : 1);
+    items = [...items].sort((a, b) => has(a) - has(b));
+  }
 
   return (
     <div className="app">
@@ -109,16 +125,20 @@ function App() {
 
         {error && <p className="message">{error}</p>}
 
+        {isAlbum && !album && results.items.length > 0 && (
+          <FindSong key={results.title} found={found} onFind={findSong} onClear={() => setFound(null)} />
+        )}
+
         {loading ? (
           <div className="grid">
             {Array.from({ length: 10 }, (_, i) => <div className="skeleton" key={i} />)}
           </div>
         ) : album ? (
-          <AlbumView album={album.info} tracks={album.tracks} currentId={current?.id} onToggle={toggle} />
+          <AlbumView album={album.info} tracks={album.tracks} currentId={current?.id} onToggle={toggle} matches={found?.matches} />
         ) : items.length === 0 ? (
           !error && <p className="message">No results found.</p>
         ) : (
-          <MusicGrid items={items} isAlbum={isAlbum} currentId={current?.id} onToggle={toggle} onOpen={openAlbum} />
+          <MusicGrid items={items} isAlbum={isAlbum} currentId={current?.id} onToggle={toggle} onOpen={openAlbum} matches={found?.matches} />
         )}
       </main>
 

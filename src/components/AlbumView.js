@@ -1,4 +1,4 @@
-function AlbumView({ album, tracks, currentId, onToggle }) {
+function AlbumView({ album, tracks, currentId, onToggle, matches }) {
   return (
     <section>
       <div className="album-head">
@@ -14,7 +14,7 @@ function AlbumView({ album, tracks, currentId, onToggle }) {
           return (
             <li key={track.id}>
               <button
-                className={playing ? 'track playing' : 'track'}
+                className={'track' + (playing ? ' playing' : '') + (matches?.some((m) => m.trackId === track.id) ? ' match' : '')}
                 onClick={() => onToggle(track)}
                 disabled={!track.preview}
               >

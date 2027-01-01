@@ -1,4 +1,4 @@
-function MusicGrid({ items, isAlbum, currentId, onToggle, onOpen }) {
+function MusicGrid({ items, isAlbum, currentId, onToggle, onOpen, matches }) {
   return (
     <div className="grid">
       {items.map((item) => {
@@ -7,10 +7,12 @@ function MusicGrid({ items, isAlbum, currentId, onToggle, onOpen }) {
         const subtitle = isAlbum
           ? item.release_date.slice(0, 4)
           : item.artists.map((a) => a.name).join(', ');
+        const hits = isAlbum && matches ? matches.filter((m) => m.albumId === item.id) : [];
+        const mark = matches?.length && isAlbum ? (hits.length ? ' match' : ' dim') : '';
 
         return (
           <article
-            className={playing ? 'card playing' : isAlbum ? 'card album' : 'card'}
+            className={(playing ? 'card playing' : isAlbum ? 'card album' : 'card') + mark}
             key={item.id}
             {...(isAlbum && {
               role: 'button',
@@ -33,6 +35,7 @@ function MusicGrid({ items, isAlbum, currentId, onToggle, onOpen }) {
             </div>
             <h3>{item.name}</h3>
             <p>{subtitle}</p>
+            {hits.length > 0 && <p className="hit">✓ {hits[0].name}</p>}
           </article>
         );
       })}

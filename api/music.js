@@ -29,6 +29,25 @@ const HITS = [
   388151901, 1440851719, 1440769310,
 ];
 
+// Compara sin importar mayúsculas, acentos ni apóstrofes
+const plain = (text) =>
+  text.normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase();
+
+// Busca un tema dentro de varios discos, consultando de a 10 para no pedir respuestas enormes
+async function findInAlbums(albumIds, title) {
+  const groups = [];
+  for (let i = 0; i < albumIds.length; i += 10) groups.push(albumIds.slice(i, i + 10));
+
+  const answers = await Promise.all(groups.map((group) =>
+    getJson(`https://itunes.apple.com/lookup?id=${group.join(',')}&country=${STORE}&entity=song&limit=200`)
+  ));
+
+  return answers
+    .flatMap((data) => data.results)
+    .filter((r) => r.wrapperType === 'track' && plain(r.trackName).includes(plain(title)))
+    .map((r) => ({ albumId: r.collectionId, trackId: r.trackId, name: r.trackName }));
+}
+
 async function getJson(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Apple respondió ${response.status}`);
@@ -36,7 +55,7 @@ async function getJson(url) {
 }
 
 export default async function handler(req, res) {
-  const { type = 'top', q = '', id = '' } = req.query;
+  const { type = 'top', q = '', id = '', ids = '' } = req.query;
 
   try {
     let items;
@@ -45,6 +64,8 @@ export default async function handler(req, res) {
       const ids = [...HITS].sort(() => Math.random() - 0.5).slice(0, 10);
       const data = await getJson(`https://itunes.apple.com/lookup?id=${ids.join(',')}&country=${STORE}`);
       items = data.results.filter((r) => r.wrapperType === 'track').map(fromSearchSong);
+    } else if (type === 'find') {
+      items = await findInAlbums(ids.split(',').filter(Boolean).slice(0, 50), q);
     } else if (type === 'tracks') {
       const params = new URLSearchParams({ id, country: STORE, entity: 'song', limit: '200' });
       const data = await getJson(`https://itunes.apple.com/lookup?${params}`);
@@ -59,7 +80,7 @@ export default async function handler(req, res) {
         media: 'music',
         entity: type === 'album' ? 'album' : 'song',
         attribute: type === 'album' ? 'artistTerm' : 'songTerm',
-        limit: '20',
+        limit: type === 'album' ? '50' : '20',
       });
       const data = await getJson(`https://itunes.apple.com/search?${params}`);
       items = data.results.map(type === 'album' ? fromAlbum : fromSearchSong);
