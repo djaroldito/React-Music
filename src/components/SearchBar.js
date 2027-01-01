@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 
 const modes = [
   { type: 'song', label: 'Songs', placeholder: 'Search songs…' },
@@ -8,6 +8,12 @@ const modes = [
 function SearchBar({ onSearch }) {
   const [mode, setMode] = useState(modes[0]);
   const [input, setInput] = useState('');
+  const inputRef = useRef(null);
+
+  const clear = () => {
+    setInput('');
+    inputRef.current.focus();
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -31,12 +37,18 @@ function SearchBar({ onSearch }) {
       </div>
       <form className="search-form" onSubmit={handleSubmit}>
         <input
+          ref={inputRef}
           type="search"
           value={input}
           placeholder={mode.placeholder}
           onChange={(e) => setInput(e.target.value)}
         />
-        <button type="submit">Search</button>
+        {input && (
+          <button type="button" className="clear" onClick={clear} aria-label="Clear search">
+            ✕
+          </button>
+        )}
+        <button type="submit" className="submit">Search</button>
       </form>
     </div>
   );
