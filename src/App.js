@@ -97,7 +97,7 @@ function App() {
 
       <main>
         <div className="section-head">
-          <h1>{album ? 'Album' : results ? results.title : 'Arielito’s Pop Picks'}</h1>
+          <h1>{album ? 'Album' : results ? results.title : '90s & 2000s Hits'}</h1>
           {album ? (
             <button className="pill" onClick={() => window.history.back()}>← Back</button>
           ) : results ? (

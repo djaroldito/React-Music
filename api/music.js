@@ -18,16 +18,16 @@ const fromAlbum = (r) => ({
   release_date: (r.releaseDate || '').slice(0, 10),
 });
 
-const fromChart = (e) => ({
-  id: e.id.attributes['im:id'],
-  name: e['im:name'].label,
-  artists: [{ name: e['im:artist'].label }],
-  album: {
-    name: e['im:collection']?.['im:name']?.label || '',
-    images: [{ url: bigger(e['im:image'][e['im:image'].length - 1].label) }],
-  },
-  preview: [].concat(e.link).find((l) => l.attributes?.['im:assetType'] === 'preview')?.attributes.href,
-});
+// Clásicos de rock y pop de los 90 y 2000 (Estados Unidos e Inglaterra), por ID de Apple
+const HITS = [
+  1440783625, 1814696058, 537715387, 1422693816, 945575413, 1160082180,
+  362133505, 425465319, 1440896193, 1680799492, 1440813250, 1443258189,
+  726416473, 1122782283, 1122773680, 1440891171, 590431785, 1440666111,
+  1533513537, 111153391, 992221996, 315844084, 273143820, 283567164,
+  1573849255, 303171368, 1308542773, 201274644, 725818406, 299699600,
+  1422677781, 1444310131, 1692814830, 252606592, 80812397, 1476731889,
+  388151901, 1440851719, 1440769310,
+];
 
 async function getJson(url) {
   const response = await fetch(url);
@@ -41,12 +41,10 @@ export default async function handler(req, res) {
   try {
     let items;
     if (type === 'top') {
-      // Ranking pop (género 14): se eligen 10 al azar entre los primeros 50
-      const data = await getJson(`https://itunes.apple.com/${STORE}/rss/topsongs/limit=50/genre=14/json`);
-      items = [].concat(data.feed.entry || [])
-        .sort(() => Math.random() - 0.5)
-        .slice(0, 10)
-        .map(fromChart);
+      // 10 hits al azar de la lista, pedidos en una sola consulta
+      const ids = [...HITS].sort(() => Math.random() - 0.5).slice(0, 10);
+      const data = await getJson(`https://itunes.apple.com/lookup?id=${ids.join(',')}&country=${STORE}`);
+      items = data.results.filter((r) => r.wrapperType === 'track').map(fromSearchSong);
     } else if (type === 'tracks') {
       const params = new URLSearchParams({ id, country: STORE, entity: 'song', limit: '200' });
       const data = await getJson(`https://itunes.apple.com/lookup?${params}`);
